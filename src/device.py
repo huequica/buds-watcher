@@ -54,7 +54,8 @@ RIGHT_BATTERY_OFFSET = 16
 MIN_BATTERY_REPORT_LEN = 17
 # 0xff(255)はバッテリー残量が「まだ不明」であることを示すセンチネル値
 # (再接続直後などに見られる)。battery_report シグナルではこれを -1 として
-# 伝える(不明なままそのサイドの値だけ無視し、既知の値を保持し続ける)。
+# 伝える。前回の値で埋めると、ケースで充電された後の再接続時などに古い値を
+# 表示してしまうため、不明は不明として扱う。
 BATTERY_UNKNOWN = -1
 
 # INZONE Hub起動時のキャプチャ解析で判明したバッテリー残量の問い合わせ。
@@ -122,10 +123,19 @@ class _ReceiverReaderThread(QThread):
         super().__init__(parent)
         self._path = path
         self._stop_requested = False
+        self._battery_request_pending = False
         self._consecutive_empty_failures = 0
 
     def request_stop(self) -> None:
         self._stop_requested = True
+
+    def request_battery(self) -> None:
+        """次の read の合間にバッテリー残量の問い合わせを送るよう依頼する。
+
+        hid.device はこのスレッドが所有しているため、他スレッドから直接 write せず
+        フラグ経由でこのスレッドに送らせる。
+        """
+        self._battery_request_pending = True
 
     def run(self) -> None:
         if hid is None:
@@ -189,6 +199,9 @@ class _ReceiverReaderThread(QThread):
         """状態レポート(不一致含む)を一度でも読めたら True を返す。"""
         got_data = False
         while not self._stop_requested:
+            if self._battery_request_pending:
+                self._battery_request_pending = False
+                self._request_battery(device)
             try:
                 data = device.read(64, timeout_ms=READ_TIMEOUT_MS)
             except Exception:
@@ -324,15 +337,21 @@ class DeviceMonitor(QObject):
         self._set_right(right_connected)
 
     def _on_battery_report(self, left_battery: int, right_battery: int) -> None:
-        # -1(BATTERY_UNKNOWN)はまだ不明という意味なので、既知の値を保持する。
-        if left_battery != BATTERY_UNKNOWN:
-            self.left_battery = left_battery
-        if right_battery != BATTERY_UNKNOWN:
-            self.right_battery = right_battery
+        # -1(BATTERY_UNKNOWN)は不明という意味。前回の値で埋めると古い残量を
+        # 表示してしまう(Issue #31)ので、そのまま不明として扱う。
+        self.left_battery = left_battery if left_battery != BATTERY_UNKNOWN else None
+        self.right_battery = right_battery if right_battery != BATTERY_UNKNOWN else None
+        self._emit_battery()
+
+    def _emit_battery(self) -> None:
         self.battery_changed.emit(
             self.left_battery if self.left_battery is not None else BATTERY_UNKNOWN,
             self.right_battery if self.right_battery is not None else BATTERY_UNKNOWN,
         )
+
+    def _request_battery_refresh(self) -> None:
+        for reader in self._readers.values():
+            reader.request_battery()
 
     # ------------------------------------------------------------------
     # 内部ヘルパー
@@ -348,7 +367,12 @@ class DeviceMonitor(QObject):
         if connected == self._left_connected:
             return
         self._left_connected = connected
+        # 切断中・再接続直後の残量は当てにならない(ケース内で充電されている等)
+        # ので一旦捨て、接続時は最新の値を問い合わせ直す。
+        self.left_battery = None
+        self._emit_battery()
         if connected:
+            self._request_battery_refresh()
             self.left_connected.emit()
         else:
             self.left_disconnected.emit()
@@ -358,7 +382,12 @@ class DeviceMonitor(QObject):
         if connected == self._right_connected:
             return
         self._right_connected = connected
+        # 切断中・再接続直後の残量は当てにならない(ケース内で充電されている等)
+        # ので一旦捨て、接続時は最新の値を問い合わせ直す。
+        self.right_battery = None
+        self._emit_battery()
         if connected:
+            self._request_battery_refresh()
             self.right_connected.emit()
         else:
             self.right_disconnected.emit()
