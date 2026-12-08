@@ -45,7 +45,8 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0ec2", MODE="0660"
 
 #### GitHub Release から入手
 
-[Releases](https://github.com/huequica/buds-watcher/releases) から最新の `buds-watcher` バイナリをダウンロードし、`chmod +x buds-watcher` で実行権限を付けて実行してください
+[Releases](https://github.com/huequica/buds-watcher/releases) から最新の `buds-watcher` バイナリをダウンロードし、`chmod +x buds-watcher` で実行権限を付けて実行してください  
+NixOS ではこのバイナリが必要とするライブラリ(`libz.so.1` など)が見つからず起動できないため、後述の Nix flakes 版を使ってください
 
 #### Nix flakes を使っている場合
 
@@ -117,8 +118,9 @@ GNOME Extensions から **"AppIndicator and KStatusNotifierItem Support"** を�
 
 ### Wayland 環境
 
-`wlr-layer-shell` プロトコルに対応していて KDE の `layer-shell-qt` がインストールされている環境(KDE Plasma など)では、X11 と同様に通知が正しく右上に固定表示されます  
-それ以外の Wayland コンポジタ(GNOME など)や `layer-shell-qt` が無い環境では通知が画面中央に表示されますがバグではなく仕様です
+`wlr-layer-shell` プロトコルに対応しているコンポジタ(KDE Plasma、 Sway、 Hyprland など)では、X11 と同様に通知が正しく右上に固定表示されます  
+Releases のバイナリと Nix flakes 版は `layer-shell-qt` を同梱しているので、別途インストールする必要はありません  
+それ以外の Wayland コンポジタ(GNOME など)では通知が画面中央に表示されますがバグではなく仕様です
 
 <details>
 
