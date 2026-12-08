@@ -34,7 +34,7 @@ jobs:
 
       - run: uv sync --no-default-groups --group build
 
-      - run: uv run poe build-windows
+      - run: uv run poe build
 
       - uses: actions/upload-artifact@v7
         with:
