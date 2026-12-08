@@ -31,6 +31,7 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - uses: jurplel/install-qt-action@v4.5.0
+        id: install-qt
         with:
           version: ${{ steps.qt.outputs.version }}
           host: linux
@@ -38,6 +39,9 @@ jobs:
           arch: linux_gcc_64
           cache: true
           setup-python: false
+          # 後続のステップ(特に PyInstaller)が wheel ではなく SDK の Qt を読み込まないよう、
+          # LD_LIBRARY_PATH などの環境変数は設定させない
+          set-env: false
 
       - name: Install layer-shell-qt build dependencies
         run: |
@@ -45,8 +49,12 @@ jobs:
           sudo apt-get install -y cmake ninja-build pkg-config libwayland-dev wayland-protocols libxkbcommon-dev libgl-dev
 
       - run: scripts/build-layer-shell-qt.sh
+        env:
+          QT_ROOT_DIR: ${{ steps.install-qt.outputs.qt-root-dir }}
 
       - run: uv run poe build-linux
+
+      - run: scripts/check-linux-bundle.sh
 
       - uses: actions/upload-artifact@v7
         with:
