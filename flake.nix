@@ -56,6 +56,20 @@
         ]
       );
 
+      # pythonEnv の PySide6 が使う Qt と同じバージョンの QML モジュール/プラグインだけを参照させる。
+      # NixOS ではセッションに NIXPKGS_QT6_QML_IMPORT_PATH や QT_PLUGIN_PATH としてシステムの
+      # Qt のパスが入っており、nixpkgs の Qt はそれを優先して読むため、システムの Qt と
+      # flake.lock の Qt のバージョンが食い違うと QtQml の読み込みに失敗して
+      # layer-shell の通知が使えず中央表示にフォールバックしてしまう(#23)。
+      qtModules = with pkgs.kdePackages; [
+        qtbase
+        qtdeclarative
+        qtwayland
+        layer-shell-qt
+      ];
+      qtPluginPath = pkgs.lib.makeSearchPath "lib/qt-6/plugins" qtModules;
+      qmlImportPath = pkgs.lib.makeSearchPath "lib/qt-6/qml" qtModules;
+
       # ホストの /etc/fonts に頼ると、CJKフォントが入っていない環境
       # (fontconfig未設定のディストリや `nix bundle` のchroot環境など)で
       # 日本語がtofu(□)になる。日本語UIのアプリなので、CJKフォントを
@@ -85,7 +99,10 @@
           makeWrapper ${pythonEnv}/bin/python3.12 $out/bin/buds-watcher \
             --add-flags "$out/share/buds-watcher/src/main.py" \
             --set LD_LIBRARY_PATH "${runtimeLibs}" \
-            --set QML2_IMPORT_PATH "${pkgs.kdePackages.layer-shell-qt}/lib/qt-6/qml" \
+            --set QT_PLUGIN_PATH "${qtPluginPath}" \
+            --set NIXPKGS_QT6_QML_IMPORT_PATH "${qmlImportPath}" \
+            --set QML2_IMPORT_PATH "${qmlImportPath}" \
+            --unset QML_IMPORT_PATH \
             --set FONTCONFIG_FILE "${fontsConf}"
 
           # デスクトップエントリ(アプリランチャーに登録される)。Execはnix profile
