@@ -34,4 +34,7 @@ lint = "ruff check ."
 format = "ruff format ."
 format-check = "ruff format --check ."
 check = ["lint", "format-check"]
-build = "pyinstaller --onefile --windowed --name buds-watcher --collect-all hid --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --add-data pyproject.toml:. --add-data icons/app.png:icons --icon icons/app.ico src/main.py"
+build-windows = "pyinstaller --onefile --windowed --name buds-watcher --collect-all hid --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --add-data pyproject.toml:. --add-data icons/app.png:icons --icon icons/app.ico src/main.py"
+# Wayland で通知を画面端に固定表示するため QtQml/QtQuick と layer-shell-qt を同梱する。
+# 事前に scripts/build-layer-shell-qt.sh で build/layer-shell-qt/install を作っておくこと。
+build-linux = "pyinstaller --additional-hooks-dir hooks --onefile --windowed --name buds-watcher --collect-all hid --add-data pyproject.toml:. --add-data icons/app.png:icons --add-data src/qml/overlay_notification.qml:qml --add-binary build/layer-shell-qt/install/lib/libLayerShellQtInterface.so.6:. --add-binary build/layer-shell-qt/install/plugins/wayland-shell-integration/liblayer-shell.so:layershell/plugins/wayland-shell-integration --add-data build/layer-shell-qt/install/qml:layershell/qml src/main.py"

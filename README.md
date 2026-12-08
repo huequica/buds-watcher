@@ -47,7 +47,8 @@ Pick whichever fits you.
 
 #### From GitHub Releases
 
-Download the latest `buds-watcher` binary from [Releases](https://github.com/huequica/buds-watcher/releases), run `chmod +x buds-watcher`, then run it.
+Download the latest `buds-watcher` binary from [Releases](https://github.com/huequica/buds-watcher/releases), run `chmod +x buds-watcher`, then run it.  
+On NixOS this binary can't start because the libraries it needs (such as `libz.so.1`) aren't found, so use the Nix flake below instead.
 
 #### If you use Nix flakes
 
@@ -118,8 +119,9 @@ Install **"AppIndicator and KStatusNotifierItem Support"** from GNOME Extensions
 
 ### Wayland environments
 
-On compositors that support the `wlr-layer-shell` protocol with KDE's `layer-shell-qt` installed (e.g. KDE Plasma), the notification is anchored to the top-right corner correctly, same as under X11.  
-On other Wayland compositors (e.g. GNOME) or environments without `layer-shell-qt`, it falls back to showing the notification in the center of the screen - this isn't a bug, it's how it's designed to work.
+On compositors that support the `wlr-layer-shell` protocol (e.g. KDE Plasma, Sway, Hyprland), the notification is anchored to the top-right corner correctly, same as under X11.  
+The binary from Releases and the Nix flake both bundle `layer-shell-qt`, so you don't need to install it separately.  
+On other Wayland compositors (e.g. GNOME), it falls back to showing the notification in the center of the screen - this isn't a bug, it's how it's designed to work.
 
 <details>
 

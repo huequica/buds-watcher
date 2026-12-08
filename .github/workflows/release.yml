@@ -34,7 +34,7 @@ jobs:
 
       - run: uv sync --no-default-groups --group build
 
-      - run: uv run poe build
+      - run: uv run poe build-windows
 
       - uses: actions/upload-artifact@v7
         with:
@@ -52,7 +52,31 @@ jobs:
 
       - run: uv sync --no-default-groups --group build
 
-      - run: uv run poe build
+      # Wayland で通知を画面端に固定表示するための layer-shell-qt を、
+      # PySide6 の wheel と同じバージョンの Qt でビルドして同梱する(scripts/build-layer-shell-qt.sh 参照)。
+      - name: Read Qt version from uv.lock
+        id: qt
+        run: |
+          VERSION=$(grep -A1 '^name = "pyside6"$' uv.lock | sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+).*"/\1/p')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - uses: jurplel/install-qt-action@v4.5.0
+        with:
+          version: ${{ steps.qt.outputs.version }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+          setup-python: false
+
+      - name: Install layer-shell-qt build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config libwayland-dev wayland-protocols libxkbcommon-dev libgl-dev
+
+      - run: scripts/build-layer-shell-qt.sh
+
+      - run: uv run poe build-linux
 
       - uses: actions/upload-artifact@v7
         with:
