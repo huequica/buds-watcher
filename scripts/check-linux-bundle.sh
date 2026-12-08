@@ -13,7 +13,9 @@ BINARY=${1:-dist/buds-watcher}
 LIST=$(mktemp)
 trap 'rm -f "$LIST"' EXIT
 
-uv run pyi-archive_viewer -b -r "$BINARY" > "$LIST"
+# 一覧は「位置, 長さ, 展開後の長さ, 圧縮の有無, 'typecode', 'パス'」の形式。
+# typecode は 'b' が実体のバイナリ、'n' がシンボリックリンク。
+uv run pyi-archive_viewer -r "$BINARY" > "$LIST"
 
 status=0
 
@@ -25,17 +27,19 @@ REQUIRED=(
     layershell/qml/org/kde/layershell/qmldir
 )
 for file in "${REQUIRED[@]}"; do
-    if ! grep -qxF " $file" "$LIST"; then
+    if ! grep -qF ", '$file'" "$LIST"; then
         echo "missing: $file"
         status=1
     fi
 done
 
-# Qt のライブラリは PySide6/Qt/lib 以下にだけあるべき。バンドル直下にあると
-# wheel の Qt より先に読み込まれ、バージョンやビルドの違う Qt が混ざってしまう。
-if grep -qE '^ libQt6[^/]*\.so' "$LIST"; then
+# Qt のライブラリの実体は PySide6/Qt/lib 以下にだけあるべき(PyInstaller は直下に
+# そこへのシンボリックリンクを置くので、それは問題ない)。実体が直下にあると wheel の
+# Qt より先に読み込まれ、バージョンやビルドの違う Qt が混ざってしまう。
+TOP_LEVEL_QT="'b', 'libQt6[^/']*\.so"
+if grep -qE "$TOP_LEVEL_QT" "$LIST"; then
     echo "unexpected Qt libraries at the top level of the bundle:"
-    grep -E '^ libQt6[^/]*\.so' "$LIST"
+    grep -E "$TOP_LEVEL_QT" "$LIST"
     status=1
 fi
 
